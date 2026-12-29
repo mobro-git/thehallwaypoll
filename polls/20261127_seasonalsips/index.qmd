@@ -1,0 +1,183 @@
+---
+title: "Seasonal Sips"
+description: |
+  Cocoa toppings, cider temperature, and the eternal egg nog stalemate
+date: '2026-11-27'
+categories:
+    - Food
+format: html
+toc: true
+lightbox: true
+execute:
+  echo: false
+  warning: false
+  error: false
+  message: false
+draft: false
+---
+
+```{r}
+library(here)
+source(here("packages.R"))
+source(here("functions.R"))
+
+series_filter = 25
+
+data = pollresults(series_filter)
+```
+
+```{r}
+#| label: fig-overview
+#| fig-cap: "Votes and shares for each question (faceted)."
+#| fig-width: 9
+#| fig-height: 10.5
+faceted_bar_plot(data)
+```
+
+# How decisive were these results?
+
+Three of this week's five questions were a simple either-or; the other two ("Egg Nog" and "Tea Add-ins") offered three or four choices, so those get the chi-square goodness-of-fit test instead of a 50/50 binomial test (see the [Week Daze](../20260909_weekdaze/index.html) post for why).
+
+```{r}
+#| label: summary-stats
+summary_two_sips   = summarize_two_option(data)
+summary_multi_sips = summarize_multi_option(data)
+
+lopsided_two_sips   = summary_two_sips %>% arrange(p_value_50_50) %>% slice(1)
+lopsided_multi_sips = summary_multi_sips %>% arrange(p_vs_uniform) %>% slice(1)
+closest_multi_sips  = summary_multi_sips %>% arrange(desc(p_vs_uniform)) %>% slice(1)
+```
+
+**TL;DR:** `r lopsided_two_sips$question[1]` was the single most lopsided result of the week -- `r lopsided_two_sips$leader[1]` beat `r lopsided_two_sips$trailer[1]` `r lopsided_two_sips$leader_votes[1]`–`r lopsided_two_sips$trailer_votes[1]` (`r percent(lopsided_two_sips$leader_share[1],1)`), narrowly out-lopsiding `r lopsided_multi_sips$question[1]`'s landslide for `r lopsided_multi_sips$top_option[1]`. But the real story is `r closest_multi_sips$question[1]`: it's a dead-even **tie** for the lead between `r closest_multi_sips$top_option[1]` at `r percent(closest_multi_sips$top_share[1],1)` each, and the overall distribution is barely distinguishable from everyone picking at random (p = `r signif(closest_multi_sips$p_vs_uniform[1], 2)`) -- the office genuinely cannot make up its mind about egg nog.
+
+```{r}
+#| label: summary-table-two
+binom_summary_table(summary_two_sips)
+```
+
+```{r}
+#| label: summary-table-multi
+multi_option_table(summary_multi_sips)
+```
+
+```{r}
+#| label: fig-leader-ci
+#| fig-cap: "Leader shares with 95% confidence intervals (two-option questions)."
+#| fig-width: 7
+#| fig-height: 4
+leader_ci_plot(summary_two_sips)
+```
+
+```{r}
+#| label: fig-ci-nog
+#| fig-cap: "Egg Nog: share of votes per option, with the 1-in-3 chance level dashed."
+#| fig-width: 7
+#| fig-height: 4
+multi_option_ci_plot(data, "Egg Nog")
+```
+
+```{r}
+#| label: fig-ci-tea
+#| fig-cap: "Tea Add-ins: share of votes per option, with the 1-in-4 chance level dashed."
+#| fig-width: 7
+#| fig-height: 4.5
+multi_option_ci_plot(data, "Tea Add-ins")
+```
+
+```{r}
+#| label: fig-waffle-nog
+#| fig-cap: "One square per vote: Egg Nog."
+#| fig-width: 6
+#| fig-height: 4
+waffle_question(data, "Egg Nog")
+```
+
+# Does HQ agree with RTP?
+
+```{r}
+#| label: hq-rtp-stats
+hq_rtp_two_sips   = hq_rtp_compare(data)
+hq_rtp_multi_sips = hq_rtp_compare_multi(data)
+
+hq_rtp_shares_sips = data %>%
+  group_by(question) %>%
+  mutate(
+    hq_N      = sum(hq_votes),
+    rtp_N     = sum(rtp_votes),
+    hq_share  = hq_votes / hq_N,
+    rtp_share = rtp_votes / rtp_N
+  ) %>%
+  ungroup() %>%
+  select(question, option, hq_votes, hq_N, hq_share, rtp_votes, rtp_N, rtp_share)
+
+alignment_sips  = cor(hq_rtp_shares_sips$hq_share, hq_rtp_shares_sips$rtp_share)
+cumulative_sips = cumulative_alignment(series_filter)
+flip_count_sips = flip_count_so_far(series_filter)
+
+flips_sips = data %>%
+  group_by(question) %>%
+  group_modify(~ {
+    hq_winner  = .x$option[which.max(.x$hq_votes)]
+    rtp_winner = .x$option[which.max(.x$rtp_votes)]
+    tibble(hq_winner, rtp_winner, flipped = hq_winner != rtp_winner)
+  }) %>%
+  ungroup() %>%
+  filter(flipped)
+
+flip_pvalue_sips = hq_rtp_two_sips %>% filter(question == flips_sips$question[1]) %>% pull(p_value)
+```
+
+```{r}
+#| label: hq-rtp-table-two
+hq_rtp_two_sips %>%
+  transmute(
+    question,
+    `Leader (overall)` = option,
+    `HQ share`  = sprintf("%s (%d/%d)", percent(hq_share, 1), hq_votes, hq_N),
+    `RTP share` = sprintf("%s (%d/%d)", percent(rtp_share, 1), rtp_votes, rtp_N),
+    `Gap (pts)` = percent(abs(gap), 1),
+    `p-value`   = formatC(p_value, format = "e", digits = 2)
+  ) %>%
+  kableExtra::kable()
+```
+
+```{r}
+#| label: hq-rtp-table-multi
+hq_rtp_multi_sips %>%
+  transmute(
+    question,
+    `Options tested` = options_tested,
+    `Options dropped (0 votes both offices)` = options_dropped,
+    `Chi-sq (df)` = sprintf("%.1f (%d)", chisq_stat, df),
+    `p-value` = formatC(p_value, format = "e", digits = 2)
+  ) %>%
+  kableExtra::kable()
+```
+
+```{r}
+#| label: fig-hq-rtp
+#| fig-cap: "HQ vs RTP support for every option, every question."
+#| fig-width: 7
+#| fig-height: 6.5
+hq_rtp_plot(hq_rtp_shares_sips)
+```
+
+`r nrow(flips_sips)` question flipped the top pick between offices this week: for `r flips_sips$question[1]`, HQ went with `r flips_sips$hq_winner[1]` while RTP leaned `r flips_sips$rtp_winner[1]` -- though unlike last poll's flip, this one's office-by-option split doesn't clear p < 0.05 (p = `r signif(flip_pvalue_sips, 2)`), so it reads more like two offices landing on opposite sides of a close call than a real divide. That brings the running flip tally to **`r flip_count_sips`**. The other four questions saw both offices land on the same pick (or, for Egg Nog, the same tie).
+
+The Alignment Index for this poll alone comes out to **`r round(alignment_sips, 2)`**, and the cumulative index sits at **`r round(cumulative_sips, 2)`** -- a solidly aligned week across the board.
+
+# Do the cozy classicists stick together?
+
+"Warm" swept Apple Cider Temp and "Whipped Cream" swept Hot Cocoa Topping -- the least adventurous, most cozy-classic picks available in both categories. Let's bound the overlap.
+
+```{r}
+#| label: overlap-cozy
+ov_sips = overlap_bounds(
+  a_total = data %>% filter(question == "Apple Cider Temp", option == "Warm") %>% pull(votes),
+  N_a     = data %>% filter(question == "Apple Cider Temp") %>% pull(N) %>% unique(),
+  b_total = data %>% filter(question == "Hot Cocoa Topping", option == "Whipped Cream") %>% pull(votes),
+  N_b     = data %>% filter(question == "Hot Cocoa Topping") %>% pull(N) %>% unique()
+)
+```
+
+Of the `r ov_sips$m` overlapping voters, the warm-cider, whipped-cream crowd could be as small as `r ov_sips$min_overlap` or as large as `r ov_sips$max_overlap` people (`r percent(ov_sips$min_overlap/ov_sips$m, 1)`–`r percent(ov_sips$max_overlap/ov_sips$m, 1)`), versus about `r round(ov_sips$expected_overlap)` (`r percent(ov_sips$expected_overlap/ov_sips$m, 1)`) expected if the two preferences were unrelated. Both landslides are large enough that the floor sits comfortably above zero -- there's a real "classic and cozy" contingent here, not just two majorities colliding by chance.
