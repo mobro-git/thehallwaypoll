@@ -1,0 +1,122 @@
+---
+title: "Trick or Treat?"
+description: |
+  Costumes, candy, and the great pumpkin-carving divide
+date: '2026-11-09'
+image: "spookyoffice.png"
+categories:
+    - Autumn
+format: html
+toc: true
+lightbox: true
+execute:
+  echo: false
+  warning: false
+  error: false
+  message: false
+draft: false
+---
+
+![](spookyoffice.png)
+
+```{r}
+library(here)
+source(here("packages.R"))
+source(here("functions.R"))
+
+series_filter = 24
+
+data = pollresults(series_filter)
+```
+
+```{r}
+#| label: fig-overview
+#| fig-cap: "Votes and shares for each question (faceted)."
+#| fig-width: 9
+#| fig-height: 10.5
+faceted_bar_plot(data)
+```
+
+# How decisive were these results?
+
+Five questions, all a simple either-or this week -- the classic binomial-against-50/50 territory.
+
+```{r}
+#| label: summary-stats
+summary_tot = summarize_two_option(data)
+lopsided_tot = summary_tot %>% arrange(p_value_50_50)
+closest_tot  = summary_tot %>% arrange(desc(p_value_50_50)) %>% slice(1)
+```
+
+**TL;DR:** `r lopsided_tot$question[1]` was the most one-sided call of the week -- `r lopsided_tot$leader[1]` beat `r lopsided_tot$trailer[1]` `r lopsided_tot$leader_votes[1]`–`r lopsided_tot$trailer_votes[1]` (`r percent(lopsided_tot$leader_share[1],1)`). `r closest_tot$question[1]` was the closest thing to a real debate: `r closest_tot$leader[1]` edged `r closest_tot$trailer[1]` `r closest_tot$leader_votes[1]`–`r closest_tot$trailer_votes[1]`, though even that one still clears the usual p < 0.05 bar (p = `r signif(closest_tot$p_value_50_50[1], 2)`) -- nobody brought a real coin-flip to the whiteboard this week.
+
+```{r}
+#| label: summary-table
+binom_summary_table(summary_tot)
+```
+
+```{r}
+#| label: fig-leader-ci
+#| fig-cap: "Leader shares with 95% confidence intervals."
+#| fig-width: 7
+#| fig-height: 4
+leader_ci_plot(summary_tot)
+```
+
+```{r}
+#| label: fig-waffle-candy
+#| fig-cap: "One square per vote: Candy."
+#| fig-width: 6
+#| fig-height: 4
+waffle_question(data, "Candy")
+```
+
+# Does HQ agree with RTP?
+
+```{r}
+#| label: hq-rtp-stats
+hq_rtp_tot = hq_rtp_compare(data)
+alignment_tot = cor(hq_rtp_tot$hq_share, hq_rtp_tot$rtp_share)
+cumulative_tot = cumulative_alignment(series_filter)
+flip_count_tot = flip_count_so_far(series_filter)
+```
+
+```{r}
+#| label: hq-rtp-table
+hq_rtp_tot %>%
+  transmute(
+    question,
+    `Leader (overall)` = option,
+    `HQ share`  = sprintf("%s (%d/%d)", percent(hq_share, 1), hq_votes, hq_N),
+    `RTP share` = sprintf("%s (%d/%d)", percent(rtp_share, 1), rtp_votes, rtp_N),
+    `Gap (pts)` = percent(abs(gap), 1),
+    `p-value`   = formatC(p_value, format = "e", digits = 2)
+  ) %>%
+  kableExtra::kable()
+```
+
+```{r}
+#| label: fig-hq-rtp
+#| fig-cap: "HQ vs RTP support for each question's overall winner."
+#| fig-width: 7
+#| fig-height: 4
+hq_rtp_plot(hq_rtp_tot)
+```
+
+Total agreement on the winners again: HQ and RTP picked the exact same option in all five categories, so the running flip tally holds at **`r flip_count_tot`**. The Alignment Index for this poll alone comes out to **`r round(alignment_tot, 2)`**, and the cumulative index sits at **`r round(cumulative_tot, 2)`**. Same story as a couple of recent weeks: total agreement on who won, with the offices' exact enthusiasm wobbling around independently of each other.
+
+# Do the DIY types stick together?
+
+"Handemade" swept Costume and "Yes" swept Carving Pumpkins -- both landslides, and both questions happened to draw the exact same number of voters. Let's bound how much the craft-it-yourself crowd overlaps.
+
+```{r}
+#| label: overlap-diy
+ov_tot = overlap_bounds(
+  a_total = data %>% filter(question == "Costume", option == "Handemade") %>% pull(votes),
+  N_a     = data %>% filter(question == "Costume") %>% pull(N) %>% unique(),
+  b_total = data %>% filter(question == "Carving Pumpkins", option == "Yes") %>% pull(votes),
+  N_b     = data %>% filter(question == "Carving Pumpkins") %>% pull(N) %>% unique()
+)
+```
+
+Both questions drew `r ov_tot$m` voters, so the bound is as tight as they get: somewhere between `r ov_tot$min_overlap` and `r ov_tot$max_overlap` people (`r percent(ov_tot$min_overlap/ov_tot$m, 1)`–`r percent(ov_tot$max_overlap/ov_tot$m, 1)`) made their own costume *and* carve their own pumpkins, versus about `r round(ov_tot$expected_overlap)` (`r percent(ov_tot$expected_overlap/ov_tot$m, 1)`) expected if the two habits were unrelated. With both majorities this large, there's a solid floor under the DIY crowd here -- store-bought costumes and un-carved pumpkins both look like minority positions held by mostly the same people.
