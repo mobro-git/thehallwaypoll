@@ -2,11 +2,19 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
     <loc>https://www.thehallwaypoll.org/votingstatistics.html</loc>
-    <lastmod>2026-09-17T14:43:47.904Z</lastmod>
+    <lastmod>2026-12-29T18:20:14.024Z</lastmod>
+  </url>
+  <url>
+    <loc>https://www.thehallwaypoll.org/polls/20261127_seasonalsips/index.html</loc>
+    <lastmod>2026-12-29T18:20:14.008Z</lastmod>
+  </url>
+  <url>
+    <loc>https://www.thehallwaypoll.org/polls/20261026_gourdtimes/index.html</loc>
+    <lastmod>2026-12-29T16:19:00.774Z</lastmod>
   </url>
   <url>
     <loc>https://www.thehallwaypoll.org/polls/20260909_weekdaze/index.html</loc>
-    <lastmod>2026-09-16T22:01:30.972Z</lastmod>
+    <lastmod>2026-09-17T13:04:12.411Z</lastmod>
   </url>
   <url>
     <loc>https://www.thehallwaypoll.org/polls/20260807_opposites/index.html</loc>
@@ -97,11 +105,15 @@
     <lastmod>2026-08-27T19:45:39.219Z</lastmod>
   </url>
   <url>
-    <loc>https://www.thehallwaypoll.org/polls/index.html</loc>
-    <lastmod>2026-05-08T14:47:26.610Z</lastmod>
-  </url>
-  <url>
     <loc>https://www.thehallwaypoll.org/polls/20260928_laboroflove/index.html</loc>
     <lastmod>2026-10-08T19:36:45.649Z</lastmod>
+  </url>
+  <url>
+    <loc>https://www.thehallwaypoll.org/polls/20261109_trickortreat/index.html</loc>
+    <lastmod>2026-12-29T18:20:13.992Z</lastmod>
+  </url>
+  <url>
+    <loc>https://www.thehallwaypoll.org/polls/index.html</loc>
+    <lastmod>2026-05-08T14:47:26.610Z</lastmod>
   </url>
 </urlset>
