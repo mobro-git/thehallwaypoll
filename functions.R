@@ -1,11 +1,14 @@
 
-# quickly filter poll results to a specific series_no
+# quickly filter poll results to a specific series_no. Only hq_votes/rtp_votes
+# are zero-filled -- replace_na() across every column would try to zero-fill
+# `date` too, which errors outright if a row's date is genuinely missing
+# (e.g. a poll whose results aren't fully entered yet).
 pollresults = function(series_filter) {
   
   results = readxl::read_xlsx(here::here("whiteboardpollresults.xlsx")) %>%
     filter(series_no == series_filter) %>%
     mutate(
-      across(everything(), ~replace_na(.x, 0)),
+      across(c(hq_votes, rtp_votes), ~replace_na(.x, 0)),
       votes = hq_votes+rtp_votes) %>%
     group_by(series_no,series,date,question) %>%
     mutate(
